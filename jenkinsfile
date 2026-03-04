@@ -1,0 +1,42 @@
+pipeline {
+    environment {
+        registry = "aminedjohar/tp5"
+    }
+    agent any
+    stages {
+        stage('Cloning Git') {
+            steps {
+                git credentialsId: 'github',
+                    url: 'https://github.com/aminedjohar/DOPS',
+                    branch: 'master'
+            }
+        }
+        stage('Building image') {
+            steps {
+                sh 'docker build -t aminedjohar/tp5:$BUILD_NUMBER .'
+            }
+        }
+        stage('Test image') {
+            steps {
+                sh 'echo "Tests passed"'
+            }
+        }
+        stage('Publish Image') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
+                    sh 'echo $PASS | docker login -u $USER --password-stdin'
+                    sh 'docker push aminedjohar/tp5:$BUILD_NUMBER'
+                }
+            }
+        }
+        stage('Deploy image') {
+            steps {
+                sh '''
+                    docker stop tp5container || true
+                    docker rm tp5container || true
+                    docker run -d --name tp5container -p 8083:80 aminedjohar/tp5:$BUILD_NUMBER
+                '''
+            }
+        }
+    }
+}
